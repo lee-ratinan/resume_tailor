@@ -140,6 +140,12 @@ time { color: var(--quiet); font-variant-numeric: tabular-nums; }
 .tailor { padding: 2rem; }
 .tailor.suit { background: var(--navy); }
 .tailor form { display: grid; gap: .75rem; justify-items: start; }
+.models { border: 1px solid rgb(255 255 255 / .4); border-radius: 3px; margin: 0; padding: .5rem 1rem .75rem; width: 100%; min-width: 0; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
+.models legend { font-weight: 600; padding: 0 .375rem; margin-left: -.375rem; }
+.models label { font-weight: 400; display: flex; align-items: center; gap: .5rem; padding: .25rem 0; }
+.models input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--tape); }
+.models p { width: 100%; max-width: none; font-size: .875rem; color: #ccd6e8; }
+.models:disabled label { opacity: .6; }
 #tailor-status:empty { display: none; }
 details.block { display: block; }
 summary { cursor: pointer; font-weight: 600; }

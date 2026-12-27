@@ -38,7 +38,7 @@ final class LibrariesTest extends CIUnitTestCase
     public function testContactDetailsAreNotSentToTheAi(): void
     {
         $personal = ['id' => 1, 'user_id' => 9, 'full_name' => 'Ann Private', 'email' => 'ann@example.com', 'phone' => '+65 5550', 'website' => 'https://ann.example', 'linkedin' => null, 'github' => null, 'location' => 'Singapore', 'salary_min' => 5000];
-        $prompt = (new ResumeTailor())->prompt($personal, self::EMPTY, ['title' => 'Dev', 'company' => 'Acme', 'description' => 'Do things', 'notes' => 'Be brief']);
+        $prompt = implode("\n", (new ResumeTailor())->prompt($personal, self::EMPTY, ['title' => 'Dev', 'company' => 'Acme', 'description' => 'Do things', 'notes' => 'Be brief']));
 
         foreach (['Ann Private', 'ann@example.com', '5550', 'ann.example'] as $secret) {
             $this->assertStringNotContainsString($secret, $prompt);

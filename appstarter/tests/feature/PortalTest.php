@@ -135,7 +135,8 @@ final class PortalTest extends CIUnitTestCase
             'fit' => ['matches' => [['requirement' => 'PHP', 'evidence' => 'Built X']], 'gaps' => ['Kubernetes'], 'practical' => []],
         ], $p, $e) + ['model' => 'test']);
         Services::injectMock('resumeTailor', $tailor);
-        $this->as($id)->post("jobs/{$job}/tailor")->assertOK();
+        $this->as($id)->post("jobs/{$job}/tailor", ['model' => 'gemini-helium'])->assertOK();
+        $this->seeInDatabase('resumes', ['id' => 1, 'model' => 'test', 'requested_model' => 'gemini-helium']);
 
         $master->saveEntry('experience', ['company' => 'New Name'], 1);
         $body = $this->as($id)->get('resumes/1')->getBody();

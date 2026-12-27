@@ -1,3 +1,4 @@
+<?php use App\Libraries\AiModels; ?>
 <?= $this->extend('layout') ?>
 <?= $this->section('title') ?><?= esc($job['title']) ?>, <?= esc($job['company']) ?> - Resume Tailor<?= $this->endSection() ?>
 <?= $this->section('content') ?>
@@ -19,10 +20,19 @@
         <a class="btn" href="<?= base_url("jobs/{$job['id']}/edit#description") ?>">Paste the description</a>
     <?php else: ?>
         <h2><?= $resumes ? 'Tailor it again' : 'Ready to tailor' ?></h2>
-        <p>Your master data and this posting are sent to Claude. Your name, email, phone and links stay here.<?= $resumes ? ' Earlier versions are kept.' : '' ?></p>
+        <p>Your master data and this posting are sent to the AI you pick. Your name, email, phone and links stay here.<?= $resumes ? ' Earlier versions are kept.' : '' ?></p>
         <form method="post" action="<?= base_url("jobs/{$job['id']}/tailor") ?>" id="tailor-form">
             <?= csrf_field() ?>
-            <button class="btn">Tailor my resume</button>
+            <?php foreach (AiModels::PROVIDERS as $key => $p): $models = array_filter(AiModels::ALL, static fn ($m) => $m['provider'] === $key); $ready = AiModels::ready(array_key_first($models)); ?>
+                <fieldset class="models"<?= $ready ? '' : ' disabled' ?>>
+                    <legend><?= $p['label'] ?></legend>
+                    <?php foreach ($models as $id => $m): ?>
+                        <label><input type="radio" name="model" value="<?= $id ?>" required<?= $id === $chosen ? ' checked' : '' ?>> <?= $m['label'] ?></label>
+                    <?php endforeach ?>
+                    <p><?= $ready ? $p['privacy'] : "Not set up. Add {$p['key']} to appstarter/.env to use it." ?></p>
+                </fieldset>
+            <?php endforeach ?>
+            <button class="btn"<?= $chosen ? '' : ' disabled' ?>>Tailor my resume</button>
             <p id="tailor-status" role="status"></p>
         </form>
     <?php endif ?>
@@ -32,7 +42,7 @@
         <h2>Resumes for this job</h2>
         <ul class="entries">
             <?php foreach ($resumes as $i => $r): ?>
-                <li><h3><a href="<?= base_url('resumes/' . $r['id']) ?>">Version <?= count($resumes) - $i ?></a></h3><time><?= date('j M Y, H:i', strtotime($r['created_at'])) ?></time></li>
+                <li><h3><a href="<?= base_url('resumes/' . $r['id']) ?>">Version <?= count($resumes) - $i ?></a> <span class="quiet"><?= esc(AiModels::label($r['model'])) ?></span></h3><time><?= date('j M Y, H:i', strtotime($r['created_at'])) ?></time></li>
             <?php endforeach ?>
         </ul>
     </section>

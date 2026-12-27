@@ -2,27 +2,15 @@
 
 namespace App\Libraries;
 
-use Anthropic\Client;
-use Anthropic\Core\Exceptions\APIConnectionException;
-use Anthropic\Core\Exceptions\APIException;
-use Anthropic\Core\Exceptions\AuthenticationException;
-use Anthropic\Core\Exceptions\PermissionDeniedException;
-use Anthropic\Core\Exceptions\RateLimitException;
-use Anthropic\Lib\Streaming\MessageAccumulator;
-use GuzzleHttp\Client as HttpClient;
-use GuzzleHttp\Exception\GuzzleException;
-
 /**
  * Turns master data plus a job posting into a tailored resume.
  *
- * Claude writes only the headline, the summary and the bullet points, and picks
+ * The AI writes only the headline, the summary and the bullet points, and picks
  * entries by id. Employers, job titles, dates, degrees and skill names are
  * copied from the database in assemble(), so the AI cannot change them.
  */
 class ResumeTailor
 {
-    public const MODEL = 'claude-opus-5-6';
-
     private const SYSTEM = <<<'TXT'
         You tailor resumes. You receive a candidate's master data (JSON) and a job posting, and return the content of a resume aimed at that job.
 
@@ -62,7 +50,7 @@ class ResumeTailor
     }
 
     /** @throws TailorException */
-    public function tailor(array $personal, array $entries, array $job): array
+    public function tailor(array $personal, array $entries, array $job, string $model): array
     {
         if ($missing = self::missing($personal, $entries)) {
             throw new TailorException('Your master data still needs ' . implode(' and ', $missing) . '.');
@@ -70,13 +58,35 @@ class ResumeTailor
         if (trim((string) $job['description']) === '') {
             throw new TailorException('This job has no description yet. Edit the job and paste it.');
         }
-        $message = $this->ask($this->prompt($personal, $entries, $job));
+        if (! isset(AiModels::ALL[$model])) {
+            throw new TailorException('Pick an AI model first.');
+        }
+        $provider = AiModels::provider($model);
+        if (! AiModels::ready($model)) {
+            throw new TailorException(AiModels::label($model) . " is not set up yet: add {$provider['key']} to appstarter/.env.");
+        }
+        $answer = $this->writer($provider['writer'])->write($model, self::SYSTEM, $this->prompt($personal, $entries, $job), self::schema());
+        $draft = json_decode($answer['text'], true);
+        if (! self::fits($draft, self::schema())) {
+            throw new TailorException('The AI returned an unreadable resume. Try again, or pick another model.');
+        }
 
-        return $this->assemble($message['draft'], $personal, $entries) + ['model' => $message['model']];
+        return $this->assemble($draft, $personal, $entries) + ['model' => $answer['model'], 'usage' => $answer['usage']];
     }
 
-    /** The request text. Name and contact details are not part of it. */
-    public function prompt(array $personal, array $entries, array $job): string
+    protected function writer(string $class): AiWriter
+    {
+        return new $class();
+    }
+
+    /**
+     * The request text, without name and contact details. The master data is a
+     * part of its own and comes first, so that the AI service can cache it: it
+     * is the same for every job until the user edits it.
+     *
+     * @return list<string>
+     */
+    public function prompt(array $personal, array $entries, array $job): array
     {
         $clean = static fn (array $row) => array_filter(
             array_diff_key($row, array_flip(['user_id', 'created_at', 'updated_at'])),
@@ -88,11 +98,7 @@ class ResumeTailor
         $today = date('F Y');
         $notes = $job['notes'] ? "\n\n<candidate_instructions>\n{$job['notes']}\n</candidate_instructions>" : '';
 
-        return <<<TXT
-            <master_data>
-            {$json}
-            </master_data>
-
+        return ["<master_data>\n{$json}\n</master_data>", <<<TXT
             <job_posting>
             Title: {$job['title']}
             Company: {$job['company']}
@@ -101,7 +107,7 @@ class ResumeTailor
             </job_posting>{$notes}
 
             Today is {$today}. An entry without end_date is ongoing. Tailor the resume to this job.
-            TXT;
+            TXT];
     }
 
     /** Joins the AI's draft with the stored facts. Ids that are not the user's own are ignored. */
@@ -144,74 +150,15 @@ class ResumeTailor
         ];
     }
 
-    /** @return array{draft: array, model: string} */
-    private function ask(string $prompt): array
+    /** Checks the AI's JSON against the schema, because providers differ in how strictly they follow it. */
+    private static function fits(mixed $value, array $schema): bool
     {
-        $key = (string) env('ANTHROPIC_API_KEY');
-        if ($key === '') {
-            throw new TailorException('Tailoring is not set up yet: add ANTHROPIC_API_KEY to appstarter/.env.');
-        }
-        $client = new Client(apiKey: $key, requestOptions: [
-            // read_timeout ends a stalled stream; pings arrive at least every 30 seconds.
-            'streamingTransporter' => new HttpClient(['stream' => true, 'connect_timeout' => 10, 'timeout' => 120, 'read_timeout' => 120]),
-        ]);
-
-        try {
-            $stream = $client->beta->messages->createStream(
-                model: self::MODEL,
-                maxTokens: 32000,
-                system: self::SYSTEM,
-                messages: [['role' => 'user', 'content' => $prompt]],
-                outputConfig: ['effort' => 'medium', 'format' => ['type' => 'json_schema', 'schema' => self::schema()]],
-                // If a safety filter wrongly declines, another Claude model answers instead.
-                fallbacks: 'default',
-                betas: ['server-side-fallback-2026-07-01'],
-            );
-            $acc = MessageAccumulator::forBetaMessages();
-            foreach ($stream as $event) {
-                $acc->accumulate($event);
-            }
-        } catch (AuthenticationException|PermissionDeniedException $e) {
-            throw $this->failed('The Anthropic API key was not accepted. Check ANTHROPIC_API_KEY in appstarter/.env.', $e);
-        } catch (RateLimitException $e) {
-            throw $this->failed('The AI service is limiting requests right now. Try again in a minute.', $e);
-        } catch (APIConnectionException|GuzzleException $e) {
-            throw $this->failed('The AI service could not be reached. Check the connection and try again.', $e);
-        } catch (APIException $e) {
-            $credit = str_contains($e->getMessage(), 'credit balance');
-
-            throw $this->failed($credit ? 'The Anthropic account has no credit left. Add some under Billing in the Claude Console.' : 'The AI service returned an error. Try again in a moment.', $e);
-        }
-        if (! $acc->isComplete()) {
-            throw new TailorException('The connection to the AI service was cut off. Try again.');
-        }
-        $message = $acc->message();
-        if ($message->stopReason !== 'end_turn') {
-            log_message('error', 'Tailoring stopped early: {reason}', ['reason' => (string) $message->stopReason]);
-
-            throw new TailorException($message->stopReason === 'refusal'
-                ? 'The AI declined this request. Check the job description for unusual text.'
-                : 'The AI did not finish the resume. Try again.');
-        }
-        $text = '';
-        foreach ($message->content as $block) {
-            if ($block->type === 'text') {
-                $text = $block->text;
-            }
-        }
-        $draft = json_decode($text, true);
-        if (! is_array($draft) || array_diff(self::schema()['required'], array_keys($draft))) {
-            throw new TailorException('The AI returned an unreadable resume. Try again.');
-        }
-
-        return ['draft' => $draft, 'model' => $message->model];
-    }
-
-    private function failed(string $message, \Throwable $e): TailorException
-    {
-        log_message('error', 'Tailoring failed: {class} {message}', ['class' => $e::class, 'message' => $e->getMessage()]);
-
-        return new TailorException($message, 0, $e);
+        return match ($schema['type']) {
+            'object'  => is_array($value) && array_all($schema['properties'], static fn ($s, $key) => array_key_exists($key, $value) && self::fits($value[$key], $s)),
+            'array'   => is_array($value) && array_is_list($value) && array_all($value, static fn ($v) => self::fits($v, $schema['items'])),
+            'integer' => is_int($value),
+            'string'  => is_string($value),
+        };
     }
 
     private static function schema(): array

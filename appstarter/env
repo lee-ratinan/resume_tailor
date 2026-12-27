@@ -1,5 +1,8 @@
 # Copy to .env. The database connection comes from docker-compose.yml (DB_* variables).
 CI_ENVIRONMENT=development
 
-# Needed for tailoring. Create a key at https://platform.claude.com
+# Tailoring needs at least one of these keys.
+# Google AI (free tier): https://aistudio.google.com/apikey
+GEMINI_API_KEY=
+# Claude (paid): https://platform.claude.com
 ANTHROPIC_API_KEY=

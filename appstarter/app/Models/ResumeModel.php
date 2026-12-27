@@ -9,7 +9,7 @@ class ResumeModel extends Model
     protected $table = 'resumes';
     protected $returnType = 'array';
     protected $useTimestamps = true;
-    protected $allowedFields = ['user_id', 'job_id', 'content', 'model'];
+    protected $allowedFields = ['user_id', 'job_id', 'content', 'model', 'requested_model'];
 
     public function findFor(int $userId, int $id): ?array
     {

@@ -59,6 +59,7 @@ $bare = static fn (string $url) => rtrim(preg_replace('#^https?://(www\.)?#', ''
             <p class="hint">If you do have one of these, <a href="<?= base_url('master') ?>">add it to your master data</a> and tailor again.</p><?php endif ?>
         <?php if ($r['fit']['practical']): ?><h2>Check before applying</h2><ul><?php foreach ($r['fit']['practical'] as $g): ?><li><?= esc($g) ?></li><?php endforeach ?></ul><?php endif ?>
         <?php if ($r['fit']['matches']): ?><h2>Where you match</h2><dl><?php foreach ($r['fit']['matches'] as $m): ?><dt><?= esc($m['requirement']) ?></dt><dd><?= esc($m['evidence']) ?></dd><?php endforeach ?></dl><?php endif ?>
+        <p class="hint">Written by <?= esc(App\Libraries\AiModels::label($r['model'])) ?>.<?php if (! empty($r['usage']['input'])): ?> Sent <?= number_format($r['usage']['input']) ?> tokens (<?= number_format($r['usage']['cached']) ?> from the cache), received <?= number_format($r['usage']['output']) ?>.<?php endif ?></p>
         <form method="post" action="<?= base_url("resumes/{$resume['id']}/delete") ?>" data-confirm="Delete this version of the resume? This cannot be undone."><?= csrf_field() ?><button class="link danger">Delete this version</button></form>
     </aside>
 </div>

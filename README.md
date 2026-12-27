@@ -12,7 +12,7 @@ Both containers are defined in `../docker-compose.yml`, which also passes the da
 ```bash
 cd appstarter
 composer install
-cp env .env        # then set ANTHROPIC_API_KEY (from https://platform.claude.com)
+cp env .env        # then set GEMINI_API_KEY, ANTHROPIC_API_KEY or both
 docker exec -w /var/www/html/appstarter resume_tailor php spark migrate
 ```
 
@@ -23,14 +23,22 @@ docker exec -w /var/www/html/appstarter resume_tailor php spark migrate
 
 ## How facts stay facts
 
-Claude (`claude-opus-5-6`) writes the headline, summary and bullet points, and picks entries by id. Employers, titles, dates, degrees and skill names are copied from the database (`ResumeTailor::assemble`). The wording of the bullets is still AI-written, so read a resume before sending it.
+The AI writes the headline, summary and bullet points, and picks entries by id. Employers, titles, dates, degrees and skill names are copied from the database (`ResumeTailor::assemble`). The wording of the bullets is still AI-written, so read a resume before sending it.
 
 Name, email, phone and links are never sent to the API. The rest of the master data, salary expectation included, is. Salary is used only for the "Check before applying" notes.
+
+## AI models
+
+The user picks a model for each run (`app/Libraries/AiModels.php`): Gemini 4 Hydrogen, Gemini Helium or Gemini 3.8 Flash on Google's free tier, or Claude Opus 5.6. A provider without a key in `.env` is shown but cannot be picked.
+
+- On the free tier, Google may use what is sent to improve its products.
+- Gemini uses implicit context caching, the only kind its Interactions API has. It starts at 4,096 input tokens and is not guaranteed. The prompt is ordered instructions, master data, job, so that a second job soon after the first can reuse the start. Each resume shows how many tokens came from the cache.
 
 ## Code map
 
 - `app/Libraries/MasterSections.php`: every master data field; drives forms, validation and tables
-- `app/Libraries/ResumeTailor.php`: the prompt, the Claude request and the assembly
+- `app/Libraries/ResumeTailor.php`: the prompt, the check of the AI's answer and the assembly
+- `app/Libraries/GeminiWriter.php`, `ClaudeWriter.php`: one class per AI provider
 - `app/Libraries/JobPostingReader.php`: downloads a posting; refuses private network addresses
 - `app/Controllers/Profile.php`, `public/js/picture.js`: picture crop to 600x600 WebP
 

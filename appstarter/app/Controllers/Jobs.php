@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\AiModels;
 use App\Libraries\ResumeTailor;
 use App\Libraries\TailorException;
 use App\Models\JobModel;
@@ -69,9 +70,12 @@ class Jobs extends BaseController
     {
         $job = $this->job($id);
 
+        $last = (new ResumeModel())->select('requested_model')->where('user_id', $this->userId())->orderBy('id', 'DESC')->first();
+
         return view('jobs/show', [
+            'chosen'  => AiModels::preselect($last['requested_model'] ?? null),
             'job'     => $job,
-            'resumes' => (new ResumeModel())->select('id, created_at')->where(['job_id' => $id, 'user_id' => $this->userId()])->orderBy('id', 'DESC')->findAll(),
+            'resumes' => (new ResumeModel())->select('id, created_at, model')->where(['job_id' => $id, 'user_id' => $this->userId()])->orderBy('id', 'DESC')->findAll(),
             'missing' => ResumeTailor::missing((new MasterModel($this->userId()))->personal(), (new MasterModel($this->userId()))->all()),
         ]);
     }
@@ -88,6 +92,7 @@ class Jobs extends BaseController
     {
         $job = $this->job($id);
         $userId = $this->userId();
+        $model = (string) $this->posted(['model'])['model'];
         $master = new MasterModel($userId);
 
         // The request can take a minute or two. Release the session so other tabs
@@ -97,7 +102,7 @@ class Jobs extends BaseController
         set_time_limit(600);
 
         try {
-            $content = service('resumeTailor')->tailor($master->personal(), $master->all(), $job);
+            $content = service('resumeTailor')->tailor($master->personal(), $master->all(), $job, $model);
         } catch (TailorException $e) {
             return $this->response->setStatusCode(422)->setJSON(['error' => $e->getMessage()]);
         }
@@ -107,6 +112,7 @@ class Jobs extends BaseController
             'job_id'  => $id,
             'content' => json_encode($content, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'model'   => $content['model'],
+            'requested_model' => $model,
         ]);
 
         return $this->response->setJSON(['url' => base_url("resumes/{$resumeId}")]);
