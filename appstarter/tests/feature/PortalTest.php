@@ -88,7 +88,7 @@ final class PortalTest extends CIUnitTestCase
         $resume = (new ResumeModel())->insert(['user_id' => $ann, 'job_id' => $job, 'content' => '{}', 'model' => 'm']);
 
         foreach ([['get', "master/skills/{$skill}"], ['post', "master/skills/{$skill}"], ['post', "master/skills/{$skill}/delete"],
-            ['get', "jobs/{$job}"], ['get', "jobs/{$job}/edit"], ['post', "jobs/{$job}/edit"], ['post', "jobs/{$job}/delete"], ['post', "jobs/{$job}/tailor"],
+            ['get', "jobs/{$job}"], ['get', "jobs/{$job}/edit"], ['post', "jobs/{$job}/edit"], ['post', "jobs/{$job}/delete"], ['post', "jobs/{$job}/tailor"], ['get', "jobs/{$job}/prompt"],
             ['get', "resumes/{$resume}"], ['post', "resumes/{$resume}/delete"]] as [$method, $url]) {
             try {
                 $this->as($bob)->{$method}($url, $method === 'post' ? ['name' => 'Hacked', 'title' => 'Hacked', 'company' => 'x', 'description' => 'x'] : []);
@@ -135,6 +135,9 @@ final class PortalTest extends CIUnitTestCase
             'fit' => ['matches' => [['requirement' => 'PHP', 'evidence' => 'Built X']], 'gaps' => ['Kubernetes'], 'practical' => []],
         ], $p, $e) + ['model' => 'test']);
         Services::injectMock('resumeTailor', $tailor);
+        $page = $this->as($id)->get("jobs/{$job}/prompt");
+        $page->assertOK();
+        $page->assertSee('Copy the prompt');
         $this->as($id)->post("jobs/{$job}/tailor", ['model' => 'gemini-helium'])->assertOK();
         $this->seeInDatabase('resumes', ['id' => 1, 'model' => 'test', 'requested_model' => 'gemini-helium']);
 

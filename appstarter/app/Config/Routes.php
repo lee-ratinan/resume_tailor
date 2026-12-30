@@ -37,6 +37,7 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('jobs/(:num)/edit', 'Jobs::form/$1');
     $routes->post('jobs/(:num)/edit', 'Jobs::save/$1');
     $routes->post('jobs/(:num)/delete', 'Jobs::delete/$1');
+    $routes->get('jobs/(:num)/prompt', 'Jobs::prompt/$1');
     $routes->post('jobs/(:num)/tailor', 'Jobs::tailor/$1');
     $routes->get('resumes/(:num)', 'Resumes::show/$1');
     $routes->post('resumes/(:num)/delete', 'Resumes::delete/$1');

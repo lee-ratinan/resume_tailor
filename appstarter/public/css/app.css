@@ -146,6 +146,7 @@ time { color: var(--quiet); font-variant-numeric: tabular-nums; }
 .models input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--tape); }
 .models p { width: 100%; max-width: none; font-size: .875rem; color: #ccd6e8; }
 .models:disabled label { opacity: .6; }
+form + .models { margin-top: 1rem; padding-bottom: 1rem; }
 #tailor-status:empty { display: none; }
 details.block { display: block; }
 summary { cursor: pointer; font-weight: 600; }

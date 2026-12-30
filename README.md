@@ -34,6 +34,8 @@ The user picks a model for each run (`app/Libraries/AiModels.php`): Gemini 4 Hyd
 - On the free tier, Google may use what is sent to improve its products.
 - Gemini uses implicit context caching, the only kind its Interactions API has. It starts at 4,096 input tokens and is not guaranteed. The prompt is ordered instructions, master data, job, so that a second job soon after the first can reuse the start. Each resume shows how many tokens came from the cache.
 
+Users can also pick no model: "Get the prompt" on the job page gives the whole request as text to paste into any AI chat. It needs no key, leaves out name and contact details, and its result is neither checked nor saved here.
+
 ## Code map
 
 - `app/Libraries/MasterSections.php`: every master data field; drives forms, validation and tables

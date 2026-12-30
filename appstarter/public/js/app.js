@@ -22,6 +22,20 @@ addEventListener('pageshow', e => { if (e.persisted) document.querySelectorAll('
 
 document.querySelector('[data-print]')?.addEventListener('click', () => print());
 
+document.querySelector('[data-copy]')?.addEventListener('click', async e => {
+    const text = document.getElementById(e.currentTarget.dataset.copy);
+    const status = document.getElementById('copy-status');
+    let copied = true;
+    try {
+        await navigator.clipboard.writeText(text.value);
+    } catch { // no clipboard access, for example over plain http from another device
+        text.focus();
+        text.select();
+        copied = document.execCommand('copy');
+    }
+    status.textContent = copied ? 'Copied. Paste it into your AI chat.' : 'Could not copy. The text is selected: copy it with your keyboard.';
+});
+
 const tailor = document.getElementById('tailor-form');
 tailor?.addEventListener('submit', async e => {
     e.preventDefault();

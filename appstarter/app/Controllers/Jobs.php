@@ -88,6 +88,20 @@ class Jobs extends BaseController
         return redirect()->to('/jobs')->with('message', "{$job['title']} at {$job['company']} deleted.");
     }
 
+    /** The prompt as text, for an AI that is not connected to this portal. */
+    public function prompt(int $id)
+    {
+        $job = $this->job($id);
+        $master = new MasterModel($this->userId());
+        try {
+            $prompt = (new ResumeTailor())->chatPrompt($master->personal(), $master->all(), $job);
+        } catch (TailorException $e) {
+            return redirect()->to("/jobs/{$id}")->with('error', $e->getMessage());
+        }
+
+        return view('jobs/prompt', ['job' => $job, 'prompt' => $prompt]);
+    }
+
     public function tailor(int $id)
     {
         $job = $this->job($id);

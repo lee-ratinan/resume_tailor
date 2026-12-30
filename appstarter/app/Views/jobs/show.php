@@ -35,6 +35,11 @@
             <button class="btn"<?= $chosen ? '' : ' disabled' ?>>Tailor my resume</button>
             <p id="tailor-status" role="status"></p>
         </form>
+        <fieldset class="models">
+            <legend>Any other AI, copy and paste</legend>
+            <p>Get the whole request as text and paste it into the AI chat you like. Nothing is sent from here, and the result is not saved in this portal.</p>
+            <a class="btn" href="<?= base_url("jobs/{$job['id']}/prompt") ?>">Get the prompt</a>
+        </fieldset>
     <?php endif ?>
 </section>
 <?php if ($resumes): ?>

@@ -48,6 +48,25 @@ final class LibrariesTest extends CIUnitTestCase
         }
     }
 
+    public function testChatPromptIsCompleteAndLeavesOutContactDetails(): void
+    {
+        $personal = ['full_name' => 'Ann Private', 'email' => 'ann@example.com', 'phone' => '+65 5550', 'location' => 'Singapore'];
+        $entries = ['experience' => [['id' => 1, 'job_title' => 'Dev', 'employer' => 'Globex']]] + self::EMPTY;
+        $job = ['title' => 'Lead', 'company' => 'Acme', 'description' => 'Do things', 'notes' => 'Be brief'];
+        $prompt = (new ResumeTailor())->chatPrompt($personal, $entries, $job);
+
+        foreach (['Ann Private', 'ann@example.com', '5550'] as $secret) {
+            $this->assertStringNotContainsString($secret, $prompt);
+        }
+        foreach (['only source of facts', 'Singapore', 'Globex', 'Do things', 'Be brief', '[Full name]', 'Fit report'] as $needed) {
+            $this->assertStringContainsString($needed, $prompt);
+        }
+        preg_match_all('/^# (.+)$/m', $prompt, $headings);
+        $this->assertSame(['Role', 'Context', 'Task', 'Format', 'Constraints'], $headings[1]);
+        $this->expectException(App\Libraries\TailorException::class);
+        (new ResumeTailor())->chatPrompt($personal, $entries, ['description' => ''] + $job);
+    }
+
     #[DataProvider('addresses')]
     public function testOnlyPublicAddressesAreAllowed(string $ip, bool $ok): void
     {
